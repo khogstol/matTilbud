@@ -1,0 +1,4 @@
+# Pakker som matTilbud trenger. Installer med: pip install -r requirements.txt
+requests>=2.31      # henter data fra Tjek-API-et
+python-dotenv>=1.0  # leser hemmeligheter fra .env
+pyyaml>=6.0         # leser config/personer.yaml og profilene
