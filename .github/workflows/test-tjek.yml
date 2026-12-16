@@ -1,0 +1,73 @@
+# Test: svarer Tjek-API-et når vi kjører fra GitHub sine maskiner?
+# Startes for hånd: Actions-fanen -> "Test Tjek-API" -> "Run workflow".
+name: Test Tjek-API
+
+on:
+  workflow_dispatch:
+    inputs:
+      butikker:
+        description: "Butikker som skal hentes (mellomrom mellom, tomt = alle)"
+        required: false
+        default: "rema"
+
+# Testen trenger bare å lese koden, ikke skrive til repoen.
+permissions:
+  contents: read
+
+jobs:
+  hent-tilbud:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: Hent koden
+        uses: actions/checkout@v5
+
+      - name: Sett opp Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+          cache: pip
+
+      - name: Installer pakker
+        run: pip install -r requirements.txt
+
+      - name: Hent tilbud fra Tjek
+        run: python nettsideHenter.py ${{ inputs.butikker }}
+
+      # nettsideHenter.py avslutter uten feil selv om den ikke finner noe,
+      # så her sjekker vi at det faktisk kom tilbud.
+      - name: Sjekk at vi fikk tilbud
+        run: |
+          python - <<'EOF'
+          import json, os, sys
+
+          try:
+              data = json.load(open("tilbud.json", encoding="utf-8"))
+          except FileNotFoundError:
+              sys.exit("Fant ikke tilbud.json. Tjek-API-et ga ingen kundeaviser.")
+
+          linjer = ["| Butikk | Gyldig | Tilbud |", "|---|---|---:|"]
+          for r in data:
+              k = r["kundeavis"]
+              linjer.append(f"| {r['butikk']} | {k['run_from'][:10]} til {k['run_till'][:10]} "
+                            f"| {len(r['tilbud'])} |")
+          totalt = sum(len(r["tilbud"]) for r in data)
+          linjer.append(f"\n**Totalt {totalt} tilbud fra {len(data)} kundeaviser.**")
+
+          with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as f:
+              f.write("## Resultat fra Tjek-API-et\n\n" + "\n".join(linjer) + "\n")
+
+          if totalt == 0:
+              sys.exit("Kundeavisene ble funnet, men de hadde 0 tilbud.")
+          print(f"OK: {totalt} tilbud.")
+          EOF
+
+      - name: Lagre tilbud.json som vedlegg
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: tilbud
+          path: tilbud.json
+          if-no-files-found: ignore
+          retention-days: 7
