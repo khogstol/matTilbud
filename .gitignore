@@ -1,0 +1,18 @@
+# Hemmeligheter (nøkler, e-postadresser)
+.env
+
+# Persondata: rå kvitteringer blir bare på PC-en
+data/kvitteringer/
+
+# Databasen ligger på data-grenen, ikke på main
+*.db
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+
+# Genererte og midlertidige filer
+tilbud.json
+side.html
+.github/modernize/
